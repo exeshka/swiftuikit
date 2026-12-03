@@ -32,6 +32,7 @@ export 'src/services/screen_radius_service.dart';
 export 'package:flutter/material.dart' show ThemeMode;
 
 export 'src/app/swift_ui_app.dart';
+export 'src/theme/swift_ui_density.dart';
 export 'src/theme/swift_ui_theme.dart';
 export 'src/theme/swift_ui_theme_data.dart';
 export 'src/theme/swift_ui_colors.dart';

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../theme/swift_ui_theme.dart';
+import '../theme/swift_ui_density.dart';
 import '../theme/swift_ui_typography.dart' show iosTracking;
 import 'liquid_glass.dart';
 import 'pressable.dart';
@@ -123,7 +124,8 @@ class GlassButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = SwiftUiTheme.of(context);
-    final m = _Metrics.of(size);
+    final d = SwiftUiDensity.of(context);
+    final m = _Metrics.of(size).scaled(d);
     final tintColor = destructive
         ? (t.isDark ? _destructiveDark : _destructiveLight)
         : (tint ?? t.colors.accent);
@@ -228,6 +230,9 @@ class _Metrics {
   final double circle;
   final double padX;
   final double font;
+
+  _Metrics scaled(double d) =>
+      d == 1 ? this : _Metrics(height * d, circle * d, padX * d, font * d);
 
   static _Metrics of(GlassButtonSize s) => switch (s) {
     GlassButtonSize.mini => const _Metrics(26, 24, 10, 13),
@@ -391,6 +396,7 @@ class _GlassPlateState extends State<_GlassPlate> {
   @override
   Widget build(BuildContext context) {
     final w = widget;
+    final d = SwiftUiDensity.of(context);
     final restFlat = w.prominent && w.glassOnPress;
     // flat: the plate is the flat fill. Without the shader it always is; a prominent one is flat until it is pressed.
     final flat = !w.useGlass || (restFlat && !_glass);
@@ -398,6 +404,9 @@ class _GlassPlateState extends State<_GlassPlate> {
       width: w.circle ? w.height : null,
       height: w.height,
       interactive: w.enabled,
+      // A small plate grows by the same few points as a big one, which on the
+      // desktop's smaller buttons is a lot more of them.
+      pressGrowth: d,
       tint: w.tint,
       flat: flat,
       // glass -> fill melts over 320 ms, fill -> glass takes 140 ms: no flash either way

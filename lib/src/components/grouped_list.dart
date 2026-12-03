@@ -8,8 +8,13 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/swift_ui_theme.dart';
+import '../theme/swift_ui_density.dart';
 import 'glass_lens.dart' show glassSmoothstep;
 import 'ravel_icon.dart';
+
+/// The colour of a [ListSection]'s card (iOS's secondary grouped background), for content that should sit on the same plate.
+Color listCardColor(SwiftUiThemeData t) =>
+    t.isDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF);
 
 /// Inset grouped list section (Settings style): an optional small header, a rounded card with hairline separators between
 /// the rows, an optional footer. Put [GroupedRow]s, [SwipeActionRow]s or any widget in [children].
@@ -34,7 +39,8 @@ class ListSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = SwiftUiTheme.of(context);
-    final card = t.isDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF);
+    final d = SwiftUiDensity.of(context);
+    final card = listCardColor(t);
     return Padding(
       padding: margin,
       child: Column(
@@ -42,17 +48,17 @@ class ListSection extends StatelessWidget {
         children: [
           if (header != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: EdgeInsets.fromLTRB(16 * d, 0, 16 * d, 8 * d),
               child: Text(
                 header!,
                 style: t.typography.body.copyWith(
-                  fontSize: 13,
+                  fontSize: 13 * d,
                   color: t.colors.foregroundSecondary,
                 ),
               ),
             ),
           ClipRRect(
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(26 * d),
             child: ColoredBox(
               color: card,
               child: Column(
@@ -61,7 +67,7 @@ class ListSection extends StatelessWidget {
                     children[i],
                     if (i < children.length - 1)
                       Padding(
-                        padding: EdgeInsets.only(left: separatorInset),
+                        padding: EdgeInsets.only(left: separatorInset * d),
                         child: Container(
                           height: 0.5,
                           color: t.colors.separator,
@@ -74,11 +80,11 @@ class ListSection extends StatelessWidget {
           ),
           if (footer != null)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: EdgeInsets.fromLTRB(16 * d, 8 * d, 16 * d, 0),
               child: Text(
                 footer!,
                 style: t.typography.body.copyWith(
-                  fontSize: 13,
+                  fontSize: 13 * d,
                   color: t.colors.foregroundSecondary,
                 ),
               ),
@@ -120,26 +126,27 @@ class GroupedRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = SwiftUiTheme.of(context);
+    final d = SwiftUiDensity.of(context);
     final row = Container(
-      constraints: BoxConstraints(minHeight: subtitle == null ? 52 : 64),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      constraints: BoxConstraints(minHeight: (subtitle == null ? 52 : 64) * d),
+      padding: EdgeInsets.symmetric(horizontal: 16 * d, vertical: 8 * d),
       child: Row(
         children: [
           if (icon != null) ...[
             Container(
-              width: 30,
-              height: 30,
+              width: 30 * d,
+              height: 30 * d,
               decoration: BoxDecoration(
                 color: iconColor ?? t.colors.accent,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(8 * d),
               ),
               alignment: Alignment.center,
               child: IconTheme(
-                data: const IconThemeData(color: Color(0xFFFFFFFF), size: 18),
+                data: IconThemeData(color: const Color(0xFFFFFFFF), size: 18 * d),
                 child: icon!,
               ),
             ),
-            const SizedBox(width: 16),
+            SizedBox(width: 16 * d),
           ],
           Expanded(
             child: Column(
@@ -151,7 +158,7 @@ class GroupedRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: t.typography.body.copyWith(
-                    fontSize: 17,
+                    fontSize: 17 * d,
                     color: destructive
                         ? const Color(0xFFFF453A)
                         : t.colors.foreground,
@@ -163,7 +170,7 @@ class GroupedRow extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: t.typography.body.copyWith(
-                      fontSize: 14,
+                      fontSize: 14 * d,
                       color: t.colors.foregroundSecondary,
                     ),
                   ),
@@ -171,21 +178,21 @@ class GroupedRow extends StatelessWidget {
             ),
           ),
           if (value != null) ...[
-            const SizedBox(width: 12),
+            SizedBox(width: 12 * d),
             Text(
               value!,
               style: t.typography.body.copyWith(
-                fontSize: 17,
+                fontSize: 17 * d,
                 color: t.colors.foregroundSecondary,
               ),
             ),
           ],
-          if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+          if (trailing != null) ...[SizedBox(width: 12 * d), trailing!],
           if (chevron) ...[
-            const SizedBox(width: 8),
+            SizedBox(width: 8 * d),
             RavelIcon(
               RavelIconKind.chevronRight,
-              size: 16,
+              size: 16 * d,
               color: t.colors.foregroundTertiary,
             ),
           ],

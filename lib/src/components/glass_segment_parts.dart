@@ -144,9 +144,13 @@ class SegmentVisuals {
   }
 
   /// Label text style: [selected] 0..1 fades between the idle and the selected look.
-  static TextStyle labelStyle(SwiftUiThemeData t, double selected) =>
+  static TextStyle labelStyle(
+    SwiftUiThemeData t,
+    double selected, [
+    double density = 1,
+  ]) =>
       t.typography.body.copyWith(
-        fontSize: 15,
+        fontSize: 15 * density,
         fontWeight: selected > 0.5 ? FontWeight.w600 : FontWeight.w500,
         color: Color.lerp(
           t.colors.foreground.withValues(alpha: 0.75),

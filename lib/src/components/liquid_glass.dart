@@ -47,6 +47,7 @@ class LiquidGlass extends StatelessWidget {
     this.glowSigma,
     this.glowStrength = 1,
     this.stretch = 1,
+    this.pressGrowth = 1,
     this.cornerScaleTR = 1,
     this.cornerScaleBR = 1,
     this.cornerScaleTL = 1,
@@ -76,6 +77,7 @@ class LiquidGlass extends StatelessWidget {
     this.glowSigma,
     this.glowStrength = 1,
     this.stretch = 1,
+    this.pressGrowth = 1,
     this.cornerScaleTR = 1,
     this.cornerScaleBR = 1,
     this.cornerScaleTL = 1,
@@ -124,6 +126,10 @@ class LiquidGlass extends StatelessWidget {
   /// Multiplier of the drag response (how far the plate stretches toward the finger and narrows across). 1: as measured on native
   /// glass buttons, which a big plate such as a dialog barely shows; raise it there.
   final double stretch;
+
+  /// Multiplier of how far the plate grows under a press (native: ~14 pt on a small plate, which is measured on a
+  /// phone). A smaller one for a plate drawn smaller than that.
+  final double pressGrowth;
 
   /// null: fully round ends (stadium / circle).
   final double? cornerRadius;
@@ -330,6 +336,7 @@ class LiquidGlass extends StatelessWidget {
       cornerScaleTL: cornerScaleTL,
       cornerScaleBL: cornerScaleBL,
       stretch: stretch,
+      pressGrowth: pressGrowth,
       child: content,
     );
   }
@@ -479,6 +486,7 @@ class _LiquidGlassRender extends SingleChildRenderObjectWidget {
     this.glowSigma,
     this.glowStrength = 1,
     this.stretch = 1,
+    this.pressGrowth = 1,
     this.cornerScaleTR = 1,
     this.cornerScaleBR = 1,
     this.cornerScaleTL = 1,
@@ -509,6 +517,7 @@ class _LiquidGlassRender extends SingleChildRenderObjectWidget {
   final double cornerScaleTL;
   final double cornerScaleBL;
   final double stretch;
+  final double pressGrowth;
   final double spread; // 0..1: how far the press highlight has spread over the plate (latched once a drag starts)
 
   @override
@@ -805,10 +814,17 @@ class _GlassBackdropLayer extends BackdropFilterLayer {
     // the backdrop under the glass is THAT texture: its origin is the top-left of the layer's content (its outermost clip),
     // not the screen's. The matrix of the filter itself is applied to the finished image, so it is correctly not in the chain.
     int? filterIdx;
+    int? clipIdx;
     if (stop == null) {
       for (var k = 1; k < chain.length; k++) {
         if (chain[k] is ImageFilterLayer) {
           filterIdx = k;
+          break;
+        }
+        // A clip with `Clip.antiAliasWithSaveLayer` renders its subtree offscreen as well, and the clip's own rectangle is the
+        // texture: the backdrop under the glass is that texture, with its origin at the clip's top-left.
+        if (_savesLayer(chain[k])) {
+          clipIdx = k;
           break;
         }
       }
@@ -818,6 +834,13 @@ class _GlassBackdropLayer extends BackdropFilterLayer {
     for (var i = chain.length - (captured ? 2 : 1); i > 0; i--) {
       final l = chain[i] as ContainerLayer;
       l.applyTransform(chain[i - 1], m);
+      if (clipIdx != null && i == clipIdx) {
+        final b = _clipBounds(l);
+        if (b != null) {
+          final tl = MatrixUtils.transformRect(m, b).topLeft;
+          origin = Offset(math.max(tl.dx, 0), math.max(tl.dy, 0));
+        }
+      }
       if (filterIdx != null && i < filterIdx && origin == null) {
         final Rect? b = switch (l) {
           ClipRectLayer(:final clipRect) => clipRect,
@@ -839,6 +862,23 @@ class _GlassBackdropLayer extends BackdropFilterLayer {
     }
     return m;
   }
+
+  static bool _savesLayer(Layer l) => switch (l) {
+    ClipRectLayer(:final clipBehavior) ||
+    ClipRRectLayer(:final clipBehavior) ||
+    ClipRSuperellipseLayer(:final clipBehavior) ||
+    ClipPathLayer(:final clipBehavior) => clipBehavior == Clip.antiAliasWithSaveLayer,
+    _ => false,
+  };
+
+  static Rect? _clipBounds(Layer l) => switch (l) {
+    ClipRectLayer(:final clipRect) => clipRect,
+    ClipRRectLayer(:final clipRRect) => clipRRect?.outerRect,
+    ClipRSuperellipseLayer(:final clipRSuperellipse) =>
+      clipRSuperellipse?.outerRect,
+    ClipPathLayer(:final clipPath) => clipPath?.getBounds(),
+    _ => null,
+  };
 
   ui.ImageFilter? _filterFor(Matrix4 chainToLeaf) {
     final sp = spec;
@@ -1107,7 +1147,7 @@ class RenderLiquidGlass extends RenderProxyBox {
     final extra = l <= 104
         ? 14.4 + (l - 41).clamp(0.0, 63.0) * 0.03
         : math.max(16.3 - (l - 104) * 0.053, 6.0);
-    return 1 + _w.press * extra / l;
+    return 1 + _w.press * extra * _w.pressGrowth / l;
   }
 
   double get _pressGlow => 0.42 + (0.16 - 0.42) * _bigT;
@@ -1323,21 +1363,32 @@ class RenderLiquidGlass extends RenderProxyBox {
         m
           ..scaleByDouble(ps, ps, 1, 1)
           ..translateByDouble(-c.dx, -c.dy, 0, 1);
-        context.pushTransform(
-          needsCompositing,
-          Offset.zero,
-          m,
+        // The child is drawn once at its own size and that picture is scaled,
+        // filtered. Drawn through a changing transform, a label's glyphs are
+        // laid out again at every scale the spring passes through and the text
+        // ripples.
+        final layer = (_childLayer.layer ??= ImageFilterLayer());
+        layer.imageFilter = ui.ImageFilter.matrix(
+          m.storage,
+          filterQuality: FilterQuality.medium,
+        );
+        context.pushLayer(
+          layer,
           (ctx, off) => ctx.paintChild(child!, offset),
+          Offset.zero,
         );
       }
     }
   }
+
+  final _childLayer = LayerHandle<ImageFilterLayer>();
 
   @override
   BackdropFilterLayer? get layer => super.layer as BackdropFilterLayer?;
 
   @override
   void dispose() {
+    _childLayer.layer = null;
     _passOrNull?.dispose();
     layer = null;
     super.dispose();

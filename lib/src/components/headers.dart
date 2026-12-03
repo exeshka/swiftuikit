@@ -9,6 +9,7 @@ import 'buttons.dart';
 import 'glass_toolbar.dart';
 import 'liquid_glass.dart';
 import '../theme/swift_ui_theme.dart';
+import '../theme/swift_ui_density.dart';
 import '../theme/swift_ui_typography.dart' show iosTracking;
 
 /// The leading widget of a bar: [leading], or - when there is none and [auto] is on - a [GlassBackButton] if THIS route can be
@@ -88,7 +89,7 @@ class TitleBar extends StatelessWidget {
                   style:
                       titleStyle ??
                       t.typography.title.copyWith(
-                        fontSize: 30,
+                        fontSize: 30 * SwiftUiDensity.of(context),
                         fontWeight: FontWeight.w600,
                       ),
                 ),
@@ -259,11 +260,15 @@ class _LargeTitleHeaderState extends State<LargeTitleHeader> {
     // (opacity 0 at 80).
     final small = !_isLarge ? 1.0 : ((o - 66) / 18).clamp(0.0, 1.0);
     final total = _bar + (l - math.max(o, 0)).clamp(0.0, l);
-    final secondary = t.typography.caption.copyWith(fontSize: 13, height: 1.15);
+    final d = SwiftUiDensity.of(context);
+    final secondary = t.typography.caption.copyWith(
+      fontSize: 13 * d,
+      height: 1.15,
+    );
     final smallTitle = t.typography.title.copyWith(
-      fontSize: 17,
+      fontSize: 17 * d,
       fontWeight: FontWeight.w600,
-      letterSpacing: iosTracking(17),
+      letterSpacing: iosTracking(17 * d),
     );
     Widget smallBlock(bool atStart) {
       final column = Column(
@@ -285,7 +290,7 @@ class _LargeTitleHeaderState extends State<LargeTitleHeader> {
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.fade,
-              style: secondary.copyWith(fontSize: 12),
+              style: secondary.copyWith(fontSize: 12 * d),
             ),
         ],
       );
@@ -322,7 +327,7 @@ class _LargeTitleHeaderState extends State<LargeTitleHeader> {
                           widget.title,
                           maxLines: 1,
                           style: t.typography.largeTitle.copyWith(
-                            fontSize: 34,
+                            fontSize: 34 * d,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -369,7 +374,7 @@ class _LargeTitleHeaderState extends State<LargeTitleHeader> {
                 titleWidth: _titleWidth(
                   context,
                   smallTitle,
-                  secondary.copyWith(fontSize: 12),
+                  secondary.copyWith(fontSize: 12 * d),
                 ),
                 forceStart: _actionCount > 2,
               ),

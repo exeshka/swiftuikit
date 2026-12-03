@@ -7,6 +7,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/swift_ui_theme.dart';
+import '../theme/swift_ui_density.dart';
 import 'liquid_glass.dart';
 
 /// The iOS 26 switch (measured on a native `Toggle`): a 63 x 28 pt capsule track and a 37 x 24 pt white thumb. While it is
@@ -96,15 +97,26 @@ class _GlassSwitchState extends State<GlassSwitch>
   // finger is back over it, however far it was pulled past the end
   double _dragRaw = 0;
 
-  double get _travel => widget.width - 4 - _thumbW;
-  static const _thumbW = 37.0;
-  static const _thumbH = 24.0;
-  static const _glassW = 59.0;
-  static const _glassH = 37.6;
+  // The geometry is the iPhone's, drawn at the density of the context (see [SwiftUiDensity]): every length is scaled here rather
+  // than by a Transform, because the glass lens samples what is behind it in screen pixels and a scaled canvas smears it.
+  double _d = 1;
+  double get _w => widget.width * _d;
+  double get _h => widget.height * _d;
+  double get _travel => _w - 4 * _d - _thumbW;
+  double get _thumbW => 37.0 * _d;
+  double get _thumbH => 24.0 * _d;
+  double get _glassW => 59.0 * _d;
+  double get _glassH => 37.6 * _d;
   static const _lensMagnify = 1.5;
   static const _lensRefraction = 1.4;
-  static const _lensBezel = 7.0;
+  double get _lensBezel => 7.0 * _d;
   static const _lensSpecular = 1.6;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _d = SwiftUiDensity.of(context);
+  }
 
   @override
   void didUpdateWidget(GlassSwitch old) {
@@ -283,8 +295,8 @@ class _GlassSwitchState extends State<GlassSwitch>
               }
             : null,
         child: SizedBox(
-          width: widget.width,
-          height: widget.height,
+          width: _w,
+          height: _h,
           child: AnimatedBuilder(
             animation: Listenable.merge([_pos, _press]),
             builder: (context, _) {
@@ -297,7 +309,7 @@ class _GlassSwitchState extends State<GlassSwitch>
               // the glass pill is centered on the thumb and overhangs the track ends (native), where it refracts the dark
               // background: the "C"-shaped dark bands at the ends of the lens
               // pulled past the end the lens only slides on (resisted, max ~8 pt: native), its width stays the same
-              final left = 2 + _thumbW / 2 + _travel * p - w / 2;
+              final left = 2 * _d + _thumbW / 2 + _travel * p - w / 2;
               final gw = w;
               final gleft = left;
               return Stack(
@@ -315,7 +327,7 @@ class _GlassSwitchState extends State<GlassSwitch>
                   if (k > 0.02)
                     Positioned(
                       left: gleft,
-                      top: (widget.height - h) / 2,
+                      top: (_h - h) / 2,
                       width: gw,
                       height: h,
                       child: Opacity(
@@ -342,7 +354,7 @@ class _GlassSwitchState extends State<GlassSwitch>
                   if (k > 0.02)
                     Positioned(
                       left: gleft,
-                      top: (widget.height - h) / 2,
+                      top: (_h - h) / 2,
                       width: gw,
                       height: h,
                       child: OverflowBox(
@@ -380,7 +392,7 @@ class _GlassSwitchState extends State<GlassSwitch>
                   // shrinking glass blob in between)
                   Positioned(
                     left: left,
-                    top: (widget.height - h) / 2,
+                    top: (_h - h) / 2,
                     width: w,
                     height: h,
                     child: Opacity(

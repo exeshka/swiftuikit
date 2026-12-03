@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/widgets.dart';
 
 import '../theme/swift_ui_theme.dart';
+import '../theme/swift_ui_density.dart';
 import 'glass_sheet.dart' show GlassSheetOriginController, GlassOriginSnapshot;
 import 'content_lens.dart';
 import 'liquid_glass.dart';
@@ -799,7 +800,10 @@ class _MenuRow extends StatelessWidget {
               item.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: t.typography.body.copyWith(fontSize: 17, color: color),
+              style: t.typography.body.copyWith(
+                fontSize: 17 * SwiftUiDensity.of(context),
+                color: color,
+              ),
             ),
           ),
         ],

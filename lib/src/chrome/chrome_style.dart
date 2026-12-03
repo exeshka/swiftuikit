@@ -192,7 +192,7 @@ class ProgressiveChromeStyle extends ChromeStyle {
   /// Peak opacity of the page-colour gradient (null: 0.78): below 1 the content stays faintly visible under the bars.
   final double? fadeOpacity;
 
-  /// Scrim colour (null: [SwiftUiChromeTheme.blurTint]).
+  /// Scrim colour (null: [SwiftUiChromeTheme.blurTint] on a page with the theme background, else the page colour).
   final Color? tint;
 
   @override
@@ -202,7 +202,7 @@ class ProgressiveChromeStyle extends ChromeStyle {
       height: spec.height,
       edge: spec.edge,
       maxSigma: sigma ?? t.chrome.blurSigma,
-      tint: tint ?? t.chrome.blurTint,
+      tint: tint ?? _scrimOf(t, spec),
       effect: effect,
       fadeColor: spec.background,
       fadeOpacity: (fadeOpacity ?? 0.78) * spec.intensity,
@@ -229,7 +229,7 @@ class BlurChromeStyle extends ChromeStyle {
 
   final double? sigma;
 
-  /// Null: [SwiftUiChromeTheme.blurTint].
+  /// Null: [SwiftUiChromeTheme.blurTint] on a page with the theme background, else the page colour.
   final Color? tint;
 
   /// Null: 0.35.
@@ -246,7 +246,7 @@ class BlurChromeStyle extends ChromeStyle {
   Widget build(BuildContext context, ChromeSpec spec) {
     final t = SwiftUiTheme.of(context);
     final s = sigma ?? t.chrome.blurSigma;
-    final color = (tint ?? t.chrome.blurTint).withValues(
+    final color = (tint ?? _scrimOf(t, spec)).withValues(
       alpha: (tintOpacity ?? 0.35) * spec.intensity,
     );
     return IgnorePointer(
@@ -413,3 +413,12 @@ class ChromeStyleScope extends InheritedWidget {
   bool updateShouldNotify(ChromeStyleScope old) =>
       top != old.top || bottom != old.bottom;
 }
+
+/// The colour a bar's scrim defaults to: [SwiftUiChromeTheme.blurTint] on a page that has the theme's own background, and the
+/// page's own colour on a page that has another one. The scrim lets content melt into the page as it goes under a bar; a theme
+/// tint that is not the page's colour (light grey on a white page, black on a dark grey one) shows as a dark patch under the bar
+/// that grows as the content scrolls under it.
+Color _scrimOf(SwiftUiThemeData t, ChromeSpec spec) =>
+    spec.background == t.colors.background
+    ? t.chrome.blurTint
+    : spec.background;

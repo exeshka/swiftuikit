@@ -776,6 +776,15 @@ class _DirectionDependentDragGestureRecognizer
     super.addAllowedPointer(event);
   }
 
+  // A two-finger swipe on a trackpad is not a pointer that is down and moves: it arrives as a pan/zoom sequence, which the
+  // drag recognizer tracks but, as `hasSufficientGlobalDistanceToAccept` is off here, never accepts on its own.
+  @override
+  void addAllowedPointerPanZoom(PointerPanZoomStartEvent event) {
+    _pendingOffsets[event.pointer] = Offset.zero;
+    _activePointers.add(event.pointer);
+    super.addAllowedPointerPanZoom(event);
+  }
+
   @override
   bool hasSufficientGlobalDistanceToAccept(
     PointerDeviceKind pointerDeviceKind,
@@ -799,9 +808,13 @@ class _DirectionDependentDragGestureRecognizer
     }
 
     var shouldScheduleAccept = false;
-    if (event case PointerMoveEvent()) {
-      final offset =
-          (_pendingOffsets[event.pointer] ?? Offset.zero) + event.delta;
+    final moved = switch (event) {
+      PointerMoveEvent() => event.delta,
+      PointerPanZoomUpdateEvent() => event.panDelta,
+      _ => null,
+    };
+    if (moved != null) {
+      final offset = (_pendingOffsets[event.pointer] ?? Offset.zero) + moved;
       _pendingOffsets[event.pointer] = offset;
       final touchSlop = gestureSettings?.touchSlop ?? kTouchSlop;
       if (offset.distanceSquared > touchSlop * touchSlop) {
@@ -837,7 +850,9 @@ class _DirectionDependentDragGestureRecognizer
   }
 
   void _removePointerIfFinished(PointerEvent event) {
-    if (event is PointerUpEvent || event is PointerCancelEvent) {
+    if (event is PointerUpEvent ||
+        event is PointerCancelEvent ||
+        event is PointerPanZoomEndEvent) {
       _removePointer(event.pointer);
     }
   }
@@ -881,10 +896,20 @@ class _EdgeBackGestureRecognizer extends HorizontalDragGestureRecognizer {
   }
 
   @override
+  void addAllowedPointerPanZoom(PointerPanZoomStartEvent event) {
+    _pendingOffsets[event.pointer] = Offset.zero;
+    super.addAllowedPointerPanZoom(event);
+  }
+
+  @override
   void handleEvent(PointerEvent event) {
-    if (event case PointerMoveEvent() when !checkStartedCallback()) {
-      final offset =
-          (_pendingOffsets[event.pointer] ?? Offset.zero) + event.delta;
+    final moved = switch (event) {
+      PointerMoveEvent() => event.delta,
+      PointerPanZoomUpdateEvent() => event.panDelta,
+      _ => null,
+    };
+    if (moved != null && !checkStartedCallback()) {
+      final offset = (_pendingOffsets[event.pointer] ?? Offset.zero) + moved;
       _pendingOffsets[event.pointer] = offset;
       if (offset.distanceSquared >= 9.0) {
         final isHorizontal = offset.dx.abs() > offset.dy.abs();
@@ -902,7 +927,9 @@ class _EdgeBackGestureRecognizer extends HorizontalDragGestureRecognizer {
     }
 
     super.handleEvent(event);
-    if (event is PointerUpEvent || event is PointerCancelEvent) {
+    if (event is PointerUpEvent ||
+        event is PointerCancelEvent ||
+        event is PointerPanZoomEndEvent) {
       _pendingOffsets.remove(event.pointer);
     }
   }
@@ -1041,6 +1068,12 @@ class _SwiftBackGestureDetectorState<T>
     }
   }
 
+  void _handleEdgePanZoomStart(PointerPanZoomStartEvent event) {
+    if (_isGestureEnabled()) {
+      _edgeRecognizer.addPointerPanZoom(event);
+    }
+  }
+
   double _convertToLogical(double value) {
     return switch (Directionality.of(context)) {
       TextDirection.rtl => -value,
@@ -1089,6 +1122,7 @@ class _SwiftBackGestureDetectorState<T>
           child: Listener(
             behavior: HitTestBehavior.translucent,
             onPointerDown: _handleEdgePointerDown,
+            onPointerPanZoomStart: _handleEdgePanZoomStart,
           ),
         ),
       ],

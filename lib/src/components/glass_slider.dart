@@ -2,6 +2,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/swift_ui_theme.dart';
+import '../theme/swift_ui_density.dart';
 import 'glass_lens.dart';
 
 /// iOS 26 slider: a thin track and a white capsule thumb that swells under the finger on a spring.
@@ -44,8 +45,18 @@ class _GlassSliderState extends State<GlassSlider>
     stiffness: 520,
     damping: 28,
   );
-  static const _thumbW = 37.0;
-  static const _thumbH = 23.5;
+  // Drawn at the density of the context (see [SwiftUiDensity]): the lengths are scaled here, not by a Transform, because the
+  // glass lens samples what is behind it in screen pixels and a scaled canvas smears it.
+  double _d = 1;
+  double get _thumbW => 37.0 * _d;
+  double get _thumbH => 23.5 * _d;
+  double get _barH => 40.0 * _d;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _d = SwiftUiDensity.of(context);
+  }
 
   late final AnimationController _press = AnimationController.unbounded(
     vsync: this,
@@ -86,7 +97,7 @@ class _GlassSliderState extends State<GlassSlider>
     return Opacity(
       opacity: enabled ? 1 : 0.5,
       child: SizedBox(
-        height: 40,
+        height: _barH,
         child: LayoutBuilder(
           builder: (context, c) {
             void update(Offset p) {
@@ -136,15 +147,15 @@ class _GlassSliderState extends State<GlassSlider>
                       : _press.value.clamp(0.0, 1.3);
                   final x = _thumbW / 2 + _norm * (c.maxWidth - _thumbW);
                   // pressed: the thumb turns into a glass bubble, wider and taller than the capsule
-                  final lw = _thumbW + 24 * k;
-                  final lh = _thumbH + 12 * k;
+                  final lw = _thumbW + 24 * _d * k;
+                  final lh = _thumbH + 12 * _d * k;
                   final rest = 1 - glassSmoothstep(0.05, 0.75, k);
                   return Stack(
                     alignment: Alignment.centerLeft,
                     clipBehavior: Clip.none,
                     children: [
                       Container(
-                        height: 6,
+                        height: 6 * _d,
                         decoration: ShapeDecoration(
                           shape: const StadiumBorder(),
                           color: t.colors.foreground.withValues(alpha: 0.22),
@@ -152,7 +163,7 @@ class _GlassSliderState extends State<GlassSlider>
                       ),
                       Container(
                         width: x,
-                        height: 6,
+                        height: 6 * _d,
                         decoration: ShapeDecoration(
                           shape: const StadiumBorder(),
                           color: active,
@@ -161,7 +172,7 @@ class _GlassSliderState extends State<GlassSlider>
                       if (k > 0.02)
                         Positioned(
                           left: x - lw / 2,
-                          top: (40 - lh) / 2,
+                          top: (_barH - lh) / 2,
                           child: GlassLens(
                             width: lw,
                             height: lh,
@@ -170,7 +181,7 @@ class _GlassSliderState extends State<GlassSlider>
                         ),
                       Positioned(
                         left: x - _thumbW / 2,
-                        top: (40 - _thumbH) / 2,
+                        top: (_barH - _thumbH) / 2,
                         width: _thumbW,
                         height: _thumbH,
                         child: Opacity(

@@ -5,6 +5,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
 import '../theme/swift_ui_theme.dart';
+import '../theme/swift_ui_density.dart';
 import 'glass_segment_parts.dart';
 
 /// One segment of a [GlassSegmentedControl].
@@ -288,7 +289,11 @@ class _GlassSegmentedControlState<T> extends State<GlassSegmentedControl<T>>
   }
 
   Widget _label(SwiftUiThemeData t, GlassSegment<T> s, double selected) {
-    final style = SegmentVisuals.labelStyle(t, selected);
+    final style = SegmentVisuals.labelStyle(
+      t,
+      selected,
+      SwiftUiDensity.of(context),
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

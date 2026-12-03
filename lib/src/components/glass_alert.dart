@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../theme/swift_ui_theme.dart';
 import '../theme/swift_ui_typography.dart' show iosTracking;
 import 'glass_sheet.dart' show GlassSheetOriginController;
+import '../theme/swift_ui_density.dart';
 import 'liquid_glass.dart';
 import 'press_tracker.dart';
 
@@ -191,7 +192,8 @@ class _GlassDialog<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     final action = route.actionDialog;
-    final width = action ? 240.0 : math.min(320.0, mq.size.width - 48);
+    final d = SwiftUiDensity.of(context);
+    final width = action ? 240.0 * d : math.min(320.0 * d, mq.size.width - 48);
     final cancel = route.actions
         .where((a) => a.role == GlassAlertRole.cancel)
         .firstOrNull;
@@ -329,15 +331,19 @@ class _Card<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = SwiftUiTheme.of(context);
+    final d = SwiftUiDensity.of(context);
+    final side = _side * d;
+    final textSide = _textSide * d;
+    final gap = _gap * d;
     final titleStyle = t.typography.body.copyWith(
-      fontSize: 17.5,
+      fontSize: 17.5 * d,
       fontWeight: FontWeight.w600,
       height: 1.2,
       letterSpacing: iosTracking(18),
       color: t.colors.foreground,
     );
     final messageStyle = t.typography.body.copyWith(
-      fontSize: 15.5,
+      fontSize: 15.5 * d,
       height: 20 / 15.5,
       letterSpacing: iosTracking(15),
       color: t.colors.foregroundSecondary,
@@ -369,15 +375,15 @@ class _Card<T> extends StatelessWidget {
               pressed: identical(hot, a),
             );
             return Padding(
-              padding: const EdgeInsets.fromLTRB(_side, 23.3, _side, 15),
+              padding: EdgeInsets.fromLTRB(side, 23.3 * d, side, 15 * d),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (title != null && title!.isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: _textSide - _side,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: textSide - side,
                       ),
                       child: Text(
                         title!,
@@ -391,32 +397,32 @@ class _Card<T> extends StatelessWidget {
                   if (message != null && message!.isNotEmpty)
                     Padding(
                       padding: EdgeInsets.fromLTRB(
-                        _textSide - _side,
-                        title == null ? 0 : 4,
-                        _textSide - _side,
+                        textSide - side,
+                        title == null ? 0 : 4 * d,
+                        textSide - side,
                         0,
                       ),
                       child: Text(message!, style: messageStyle),
                     ),
                   if (title != null || message != null)
-                    const SizedBox(height: 20),
+                    SizedBox(height: 20 * d),
                   for (var i = 0; i < fields.length; i++) ...[
-                    if (i > 0) const SizedBox(height: _gap),
+                    if (i > 0) SizedBox(height: gap),
                     _AlertField(field: fields[i]),
                   ],
-                  if (fields.isNotEmpty) const SizedBox(height: 20),
+                  if (fields.isNotEmpty) SizedBox(height: 20 * d),
                   if (row)
                     Row(
                       children: [
                         for (var i = 0; i < ordered.length; i++) ...[
-                          if (i > 0) const SizedBox(width: _gap),
+                          if (i > 0) SizedBox(width: gap),
                           Expanded(child: button(ordered[i])),
                         ],
                       ],
                     )
                   else
                     for (var i = 0; i < ordered.length; i++) ...[
-                      if (i > 0) const SizedBox(height: _gap),
+                      if (i > 0) SizedBox(height: gap),
                       button(ordered[i]),
                     ],
                 ],
@@ -446,6 +452,7 @@ class _AlertButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = SwiftUiTheme.of(context);
+    final d = SwiftUiDensity.of(context);
     final destructive = role == GlassAlertRole.destructive;
     // the preferred (default) action is a filled capsule in the tint, as in a native alert
     final preferred = role == GlassAlertRole.preferred;
@@ -461,7 +468,7 @@ class _AlertButton extends StatelessWidget {
           )
         : t.colors.foreground.withValues(alpha: pressed ? 0.26 : 0.12);
     return Container(
-      height: 48,
+      height: 48 * d,
       alignment: Alignment.center,
       decoration: ShapeDecoration(shape: const StadiumBorder(), color: fill),
       child: Text(
@@ -469,7 +476,7 @@ class _AlertButton extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: t.typography.body.copyWith(
-          fontSize: 18,
+          fontSize: 18 * d,
           height: 1,
           letterSpacing: iosTracking(18),
           fontWeight: preferred ? FontWeight.w600 : FontWeight.w400,
@@ -511,16 +518,17 @@ class _AlertFieldState extends State<_AlertField> {
   @override
   Widget build(BuildContext context) {
     final t = SwiftUiTheme.of(context);
+    final d = SwiftUiDensity.of(context);
     final style = t.typography.body.copyWith(
-      fontSize: 18,
+      fontSize: 18 * d,
       height: 1.2,
       letterSpacing: iosTracking(18),
       color: t.colors.foreground,
     );
     final f = widget.field;
     return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      height: 48 * d,
+      padding: EdgeInsets.symmetric(horizontal: 16 * d),
       alignment: Alignment.centerLeft,
       decoration: ShapeDecoration(
         shape: const StadiumBorder(),
@@ -571,7 +579,7 @@ class _Plate extends StatelessWidget {
     final opacity = _Fade.of(context);
     // the whole card answers a touch like glass does: it grows, stretches under the finger and lights up
     return LiquidGlass(
-      cornerRadius: radius,
+      cornerRadius: radius * SwiftUiDensity.of(context),
       opacity: opacity,
       interactive: true,
       // the glow stays around the finger instead of turning the whole card grey

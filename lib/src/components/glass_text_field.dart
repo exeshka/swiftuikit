@@ -37,6 +37,7 @@ class GlassTextField extends StatefulWidget {
     this.interactive = true,
     this.liquid,
     this.plainFill,
+    this.shadow = true,
     this.contentOpacity = 1,
     this.style,
     this.slotInset = 6,
@@ -68,6 +69,9 @@ class GlassTextField extends StatefulWidget {
 
   /// Non-null: no glass at all, the plate is a plain container of this one colour (no rim, no highlight, no backdrop pass).
   final Color? plainFill;
+
+  /// false: the glass plate casts no shadow, for a field that sits among flat controls.
+  final bool shadow;
 
   /// Opacity of what is inside the plate (leading, text, trailing); the plate itself is not affected.
   final double contentOpacity;
@@ -274,6 +278,7 @@ class _GlassTextFieldState extends State<GlassTextField>
       ),
       liquid: widget.liquid,
       interactive: widget.interactive,
+      shadow: widget.shadow,
       child: child,
     );
   }
