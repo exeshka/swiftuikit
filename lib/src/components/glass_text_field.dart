@@ -41,6 +41,7 @@ class GlassTextField extends StatefulWidget {
     this.contentOpacity = 1,
     this.style,
     this.slotInset = 6,
+    this.border,
   });
 
   final TextEditingController? controller;
@@ -85,6 +86,10 @@ class GlassTextField extends StatefulWidget {
   /// Space (pt) between the plate's edge and [leading] / [trailing]. For a round button of the same height as the plate's
   /// minimum minus twice this value, the gap is the same on all sides (the plate's radius is concentric with the button's).
   final double slotInset;
+
+  /// An outline round the plate, drawn on the plate itself: it follows the plate's corner radius, grows with the lines and
+  /// swells with the press response of an [interactive] field, which a line drawn behind or around the field does not.
+  final BorderSide? border;
 
   @override
   State<GlassTextField> createState() => _GlassTextFieldState();
@@ -253,11 +258,30 @@ class _GlassTextFieldState extends State<GlassTextField>
           duration: const Duration(milliseconds: 220),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topCenter,
-          child: widget.contentOpacity < 1
-              ? Opacity(opacity: widget.contentOpacity, child: content)
-              : content,
+          child: _outlined(
+            radius,
+            widget.contentOpacity < 1
+                ? Opacity(opacity: widget.contentOpacity, child: content)
+                : content,
+          ),
         ),
       ),
+    );
+  }
+
+  /// [child] with the outline over it (the plate is its backdrop, and it is scaled with the plate).
+  Widget _outlined(double radius, Widget child) {
+    final side = widget.border;
+    if (side == null) return child;
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: ShapeDecoration(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radius),
+          side: side,
+        ),
+      ),
+      child: child,
     );
   }
 

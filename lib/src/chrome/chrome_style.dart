@@ -256,7 +256,13 @@ class BlurChromeStyle extends ChromeStyle {
             ? null
             : ClipRect(
                 child: BackdropFilter(
-                  filter: ui.ImageFilter.blur(sigmaX: s, sigmaY: s),
+                  // Mirror, so the rim of the zone blurs the zone's own pixels and not
+                  // what lies beyond its edge (a canvas bleeding in at the seam).
+                  filter: ui.ImageFilter.blur(
+                    sigmaX: s,
+                    sigmaY: s,
+                    tileMode: ui.TileMode.mirror,
+                  ),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: color,

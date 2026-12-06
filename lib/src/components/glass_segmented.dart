@@ -254,6 +254,8 @@ class _GlassSegmentedControlState<T> extends State<GlassSegmentedControl<T>>
                   clipBehavior: Clip.none,
                   children: [
                     Positioned.fill(child: SegmentVisuals.track(t)),
+                    // The white thumb, then the labels, and the lens last: it
+                    // refracts what is behind it, the labels included.
                     ...SegmentVisuals.thumb(
                       t,
                       left: left,
@@ -261,6 +263,8 @@ class _GlassSegmentedControlState<T> extends State<GlassSegmentedControl<T>>
                       width: segW,
                       height: thumbH,
                       k: k,
+                      lens: false,
+                      lightBand: false,
                     ),
                     Row(
                       children: [
@@ -277,6 +281,21 @@ class _GlassSegmentedControlState<T> extends State<GlassSegmentedControl<T>>
                             ),
                           ),
                       ],
+                    ),
+                    ...SegmentVisuals.thumb(
+                      t,
+                      left: left,
+                      top: _padding,
+                      width: segW,
+                      height: thumbH,
+                      k: k,
+                      rest: false,
+                      // Native: the lens is clear and sharp, the labels read
+                      // through it at their own size; only the narrow rim bends them hard.
+                      lensBlur: 0.0,
+                      magnify: 1.0,
+                      refraction: 4.0,
+                      bezel: 6,
                     ),
                   ],
                 );

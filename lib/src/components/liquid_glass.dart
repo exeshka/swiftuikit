@@ -946,7 +946,7 @@ class _GlassBackdropLayer extends BackdropFilterLayer {
     sh.setFloat(o + 9, st.tint.a);
     sh.setFloat(o + 10, RenderLiquidGlass.debugSkip & 2 == 0 ? st.specular : 0);
     sh.setFloat(o + 11, sp.morph * 1.05 * s);
-    sh.setFloat(o + 12, st.light ? 1 : 0);
+    sh.setFloat(o + 12, (st.light ? 1 : 0) + (st.clear ? 2 : 0));
     sh.setFloat(_GlassPass.oHdr, st.hdr);
     sh.setFloat(_GlassPass.oFade, st.fade * st.opacity);
     // Blur: an engine prefilter (fraction of the sigma, kills aliasing of thin features) plus the shader's own taps for

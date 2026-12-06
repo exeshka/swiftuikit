@@ -148,13 +148,10 @@ const vec2 TAPS[40] = vec2[40](
 // per-pixel rotation of the tap pattern (interleaved gradient noise): turns the coherent aliasing of thin features into
 // fine uncorrelated grain (a few percent of the contrast, then compressed by the tone map)
 mat2 tapRot(vec2 origin) {
-  // One rotation per 8x8 pixel block (hash of the block id): inside a block all pixels read nearly the same texels, so the
-  // texture cache keeps working (a per-pixel angle made phone GPUs ~4x slower), while the aliasing of thin features
-  // still decorrelates from block to block into a fine mosaic of grain instead of coherent dotted lines.
-  // blocks are counted from the plate's (pixel-snapped) corner, not from the screen: a plate that moves over its backdrop
-  // (a page sliding, a drawer) carries its grain pattern with it instead of re-rolling the dice under every pixel
-  vec2 b = floor((FlutterFragCoord().xy - origin) / 8.0);
-  float a = 6.2831853 * fract(52.9829189 * fract(dot(b, vec2(0.06711056, 0.00583715))));
+  // Interleaved gradient noise per pixel: the rotation changes from pixel to pixel, so what is left of the tap pattern is
+  // fine uncorrelated grain. (Per 8x8 block it showed up as a visible checkerboard on high-contrast edges.)
+  vec2 px = floor(FlutterFragCoord().xy - origin);
+  float a = 6.2831853 * fract(52.9829189 * fract(dot(px, vec2(0.06711056, 0.00583715))));
   float c = cos(a), s = sin(a);
   return mat2(c, s, -s, c);
 }
@@ -182,9 +179,9 @@ vec2 lumaWide(vec2 p, vec2 texel, float sigmaPx) {
 vec3 blurGrab(vec2 p, vec2 texel, vec2 origin) {
   if (uBlur < 0.6) return grab(p, texel);
   // tap counts were 12/24/40; the engine prefilter already takes most of the sigma, so fewer taps suffice (phone GPU cost)
-  int n = uBlur < 3.0 ? 8 : (uBlur < 8.0 ? 12 : 16);
+  int n = uBlur < 3.0 ? 16 : (uBlur < 8.0 ? 24 : 32);
   // finite sets undersample the tail: rescale so the effective sigma matches
-  float sc = n == 8 ? 1.32 : (n == 12 ? 1.26 : 1.21);
+  float sc = n == 16 ? 1.21 : (n == 24 ? 1.15 : 1.11);
   mat2 R = tapRot(origin);
   vec3 acc = vec3(0.0);
   float wsum = 0.0;
@@ -313,7 +310,30 @@ void main() {
   vec2 magnified = center + (pp - center) * uMagnify;
   // Native glass shows no content from within ~bezel of the rim: the rim zone
   // is filled with the content at depth ~bezel (stretched along the normal).
+  // uLightMode: bit 0 = light appearance, bit 1 (value +2) = physical glass (see below)
+  bool phys = uLightMode > 1.5;
   vec2 disp = -n * (uBezel * uRefraction * (1.0 - ss));
+  float fres = 0.0;
+  if (phys) {
+    // Physical rim: a convex squircle bezel of height h(t) = (1 - (1-t)^4)^(1/4), t = depth / bezel. A vertical ray meets the
+    // surface at the incidence angle atan(h'), bends by Snell's law into glass (n = 1.5) and travels on to the backdrop,
+    // ending up displaced inward by (glass thickness under that point) * tan(incidence - refraction). Flat in the middle
+    // (no displacement), strongest on the very edge, where it nearly turns the picture sideways.
+    float u = 1.0 - t;
+    float u4 = u * u * u * u;
+    float w = max(1.0 - u4, 1e-4);
+    float h = pow(w, 0.25);
+    float slope = min(u * u * u * pow(w, -0.75) * 0.85, 40.0);   // height is 0.85 bezel
+    float th1 = atan(slope);
+    float th2 = asin(sin(th1) / 1.5);
+    float thick = uBezel * (0.9 + 0.85 * h);
+    float lateral = thick * tan(th1 - th2) * uRefraction;
+    disp = -n * lateral;
+    // Fresnel: more light is reflected where the surface is steep
+    float c1 = cos(th1);
+    float r0 = 0.04;
+    fres = r0 + (1.0 - r0) * pow(1.0 - c1, 5.0);
+  }
 
   // where the displaced sample would fall outside the backdrop (a plate over the edge of the screen), read under the pixel itself
   if (!backdropValid(magnified + disp)) disp = pp - magnified;
@@ -321,20 +341,28 @@ void main() {
   float k = uDispersion;
   vec3 col;
   if (k > 0.001) {
-    col.r = grab(magnified + disp * (1.0 + k), texel).r;
-    col.g = grab(magnified + disp, texel).g;
-    col.b = grab(magnified + disp * (1.0 - k), texel).b;
+    // blurred like the plain path; only the red and blue channels are read at a shifted point
+    col.g = blurGrab(magnified + disp, texel, floor(rect.xy + 0.5)).g;
+    col.r = blurGrab(magnified + disp * (1.0 + k), texel, floor(rect.xy + 0.5)).r;
+    col.b = blurGrab(magnified + disp * (1.0 - k), texel, floor(rect.xy + 0.5)).b;
   } else {
     col = blurGrab(magnified + disp, texel, floor(rect.xy + 0.5));
   }
 
+  if (phys) {
+    // clear glass: the backdrop as it is, a touch of lift and saturation, and the Fresnel reflection of the sky at the rim
+    float Yp = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    col = vec3(Yp) + (col - vec3(Yp)) * uSaturation;
+    col = mix(col, vec3(uHdr), 0.07 + 0.55 * fres);
+    col = clamp(col, 0.0, 1.0);
+  } else {
   float Y = dot(col, vec3(0.2126, 0.7152, 0.0722));
   // two materials (see the head of the file): plate.z is the share of the small-plate one (1 small .. 0 large), blended over a
   // range of sizes so a plate that grows does not pop from one to the other
   float Yt = uToneLift + uToneGain * Y;
   if (plate.z > 0.001) {
     float YtSmall;
-    if (uLightMode > 0.5) {
+    if (mod(uLightMode, 2.0) > 0.5) {
       YtSmall = toneSmallLight(Y);
     } else {
       // mode (dark/light glass) from the area around the pixel (~18 pt, 24 taps; switch at 0.91..0.97: a white grid with black lines averages ~0.86 and stays dark, as in native), tone from the local luma
@@ -347,6 +375,7 @@ void main() {
   }
   col = vec3(Yt) + (col - vec3(Y)) * uSaturation;
   col = clamp(col, 0.0, 1.0);
+  }
   col = mix(col, tintv.rgb, tintv.a + uTint.a * 0.0);  // uTint (global) is superseded by uTints; kept so uniform indices stay put
   // press highlight of interactive glass: ~16% white over the plate (measured)
   // gaussian around the touch, sigma (pt) in hiv.w: ~65 for plates up to ~104 pt (0.35 at 30 pt, 0.15 at 63 pt from the
